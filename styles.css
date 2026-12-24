@@ -103,9 +103,12 @@ footer{border-top:1px solid var(--line);padding:22px 5vw;display:flex;justify-co
  .item-preview{height:130px}.item-info h3{font-size:17px}.drawing-card{padding:18px}
  footer{gap:10px;font-size:8px;flex-wrap:wrap}
 }
-@media(max-width:430px){.items-grid{grid-template-columns:1fr 1fr}.item-preview{height:110px}.item-card{padding:8px}.tab{padding:8px 10px}}/* Viết hoa chữ cái đầu các thành phần giao diện */
-h1, h2, h3, h4,
-button, nav a,
-label, .menu-item {
-    text-transform: capitalize;
+@media(max-width:430px){.items-grid{grid-template-columns:1fr 1fr}.item-preview{height:110px}.item-card{padding:8px}.tab{padding:8px 10px}}
+/* Viết hoa chữ cái đầu các thành phần giao diện */
+/* Viết hoa chữ cái đầu cho toàn bộ giao diện */
+h1, h2, h3, h4, h5, h6,
+button, nav a, label,
+.menu-item, .tab, .nav-link,
+input[type="submit"] {
+    text-transform: capitalize !important;
 }
