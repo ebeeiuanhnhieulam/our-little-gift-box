@@ -234,38 +234,149 @@ async function deleteItem(id) {
   await loadItems(); toast("đã xóa món quà.");
 }
 
-/* Voice recorder: browser asks for microphone permission only after the user presses Start. */
+/* 
+/* Voice recorder: compatible with iPhone Safari and other browsers. */
 let recordingStream = null;
+let recordingUrl = null;
+
 const recorderControls = document.createElement("div");
 recorderControls.className = "composer-card";
 recorderControls.style.marginTop = "18px";
-recorderControls.innerHTML = `<p class="eyebrow">VOICE NOTE</p><h3>ghi âm lời nhắn</h3>
-  <label>tiêu đề ghi âm<input id="recordTitle" maxlength="90" placeholder="một lời nhắn nhỏ..."></label>
-  <div class="item-actions"><button id="startRecord" type="button">● bắt đầu ghi âm</button><button id="stopRecord" type="button" disabled>■ dừng & lưu</button></div>
-  <audio id="recordPreview" controls class="hidden"></audio>`;
+
+recorderControls.innerHTML = `
+  <p class="eyebrow">VOICE NOTE</p>
+  <h3>ghi âm lời nhắn</h3>
+  <label>
+    tiêu đề ghi âm
+    <input id="recordTitle" maxlength="90" placeholder="một lời nhắn nhỏ...">
+  </label>
+  <div class="item-actions">
+    <button id="startRecord" type="button">● bắt đầu ghi âm</button>
+    <button id="stopRecord" type="button" disabled>■ dừng & lưu</button>
+  </div>
+  <audio id="recordPreview" controls playsinline class="hidden"></audio>
+`;
+
 $("uploadForm").parentElement.after(recorderControls);
+
 $("startRecord").addEventListener("click", async () => {
   try {
-    recordingStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Trình duyệt không hỗ trợ microphone. Hãy mở website bằng Safari.");
+    }
+
+    if (!window.MediaRecorder) {
+      throw new Error("Trình duyệt chưa hỗ trợ ghi âm.");
+    }
+
+    recordingStream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
     recordedChunks = [];
-    recorder = new MediaRecorder(recordingStream);
-    recorder.ondataavailable = e => { if (e.data.size) recordedChunks.push(e.data); };
-    recorder.onstop = async () => {
-      const blob = new Blob(recordedChunks, {type: recorder.mimeType || "audio/webm"});
-      const preview = $("recordPreview");
-      preview.src = URL.createObjectURL(blob); preview.classList.remove("hidden");
-      const file = new File([blob], `voice-${Date.now()}.webm`, {type:blob.type});
-      try { await uploadBlob(file, "voice", $("recordTitle").value.trim() || "a little voice note", ""); await loadItems(); toast("đã lưu lời nhắn thoại ♡"); }
-      catch(e) { toast("Không lưu được ghi âm: " + e.message); }
-      recordingStream?.getTracks().forEach(t => t.stop());
-      $("startRecord").disabled = false; $("stopRecord").disabled = true;
+
+    const formats = [
+      "audio/mp4",
+      "audio/webm;codecs=opus",
+      "audio/webm"
+    ];
+
+    const supportedType = formats.find(type =>
+      MediaRecorder.isTypeSupported(type)
+    );
+
+    recorder = supportedType
+      ? new MediaRecorder(recordingStream, { mimeType: supportedType })
+      : new MediaRecorder(recordingStream);
+
+    recorder.ondataavailable = event => {
+      if (event.data && event.data.size > 0) {
+        recordedChunks.push(event.data);
+      }
     };
+
+    recorder.onerror = event => {
+      toast("Lỗi ghi âm: " + (event.error?.message || "Không xác định"));
+    };
+
+    recorder.onstop = async () => {
+      try {
+        const mimeType =
+          recorder.mimeType ||
+          recordedChunks[0]?.type ||
+          "audio/mp4";
+
+        const blob = new Blob(recordedChunks, {
+          type: mimeType
+        });
+
+        if (!blob.size) {
+          throw new Error("Bản ghi trống. Em hãy thử ghi lại nhé.");
+        }
+
+        const extension = mimeType.includes("mp4") ? "mp4" : "webm";
+
+        const preview = $("recordPreview");
+
+        if (recordingUrl) {
+          URL.revokeObjectURL(recordingUrl);
+        }
+
+        recordingUrl = URL.createObjectURL(blob);
+        preview.src = recordingUrl;
+        preview.classList.remove("hidden");
+        preview.load();
+
+        const file = new File(
+          [blob],
+          `voice-${Date.now()}.${extension}`,
+          { type: mimeType }
+        );
+
+        await uploadBlob(
+          file,
+          "voice",
+          $("recordTitle").value.trim() || "a little voice note",
+          ""
+        );
+
+        await loadItems();
+        toast("Đã lưu lời nhắn thoại ♡");
+
+      } catch (error) {
+        toast("Không lưu được ghi âm: " + error.message);
+      } finally {
+        recordingStream?.getTracks().forEach(track => track.stop());
+        recordingStream = null;
+
+        $("startRecord").disabled = false;
+        $("stopRecord").disabled = true;
+      }
+    };
+
     recorder.start();
-    $("startRecord").disabled = true; $("stopRecord").disabled = false;
-    toast("đang ghi âm... nhấn dừng khi xong");
-  } catch(e) { toast("Không thể dùng microphone: " + e.message); }
+
+    $("startRecord").disabled = true;
+    $("stopRecord").disabled = false;
+
+    toast("Đang ghi âm... nhấn dừng khi xong");
+
+  } catch (error) {
+    recordingStream?.getTracks().forEach(track => track.stop());
+    recordingStream = null;
+
+    $("startRecord").disabled = false;
+    $("stopRecord").disabled = true;
+
+    toast("Không thể ghi âm: " + error.message);
+  }
 });
-$("stopRecord").addEventListener("click", () => { if (recorder && recorder.state !== "inactive") recorder.stop(); });
+
+$("stopRecord").addEventListener("click", () => {
+  if (recorder && recorder.state !== "inactive") {
+    recorder.stop();
+  }
+});
 
 /* Canvas drawing, including touch input. */
 const canvas = $("drawingCanvas");
