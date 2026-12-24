@@ -36,12 +36,12 @@ function safeFileName(name="file") {
   return name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"-").slice(-90) || "file";
 }
 function friendlyKind(kind) {
-  return ({photo:"photo",video:"video",voice:"voice note",letter:"letter",music:"music",drawing:"doodle"})[kind] || kind;
+  return ({photo:"Photo",video:"Video",voice:"Voice note",letter:"Letter",music:"Music",drawing:"Doodle"})[kind] || kind;
 }
 function setAuthMode(mode) {
   authMode = mode;
   document.querySelectorAll(".auth-tab").forEach(b => b.classList.toggle("active", b.dataset.authTab === mode));
-  $("authSubmit").textContent = mode === "login" ? "vào hộp quà ♡" : "tạo tài khoản ♡";
+  $("authSubmit").textContent = mode === "login" ? "Vào hộp quà ♡" : "Tạo tài khoản ♡";
   $("passwordInput").autocomplete = mode === "login" ? "current-password" : "new-password";
 }
 document.querySelectorAll(".auth-tab").forEach(b => b.addEventListener("click", () => setAuthMode(b.dataset.authTab)));
